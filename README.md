@@ -1,10 +1,41 @@
-# SEC Agent | Final code submission
+# SEC financial filing agent
 
-Team project on agentic AI risk management. Source: codex/mandatory-agent-review, revision abd87de. The system finds financial facts in SEC filings, reviews their meaning and scope, and computes registered metrics in Python. A LangGraph controller coordinates Planner, Verifier and Corrector roles using one local Qwen model.
+**When is there enough evidence in a filing to calculate a financial metric?** Our team built a Streamlit application that checks the company, period and accounting concept behind each figure. If the evidence is insufficient, the agent can decline to answer.
+
+[Workflow implementation](src/financial_filing_agent/graph/workflow.py) · [Evaluation cases](evaluation/cases) · [Matched results](reports/presentation-2026-12-08/MAIN_VS_FINAL_CASES.csv)
+
+## What changed in review
+
+| Outcome | Baseline | Final workflow |
+| --- | ---: | ---: |
+| Correct answer | 50 | 78 |
+| Correct abstention | 35 | 42 |
+| Unexpected abstention | 11 | 0 |
+| Operational error | 24 | 0 |
+| **Total requests** | **120** | **120** |
+
+The same 120 requests were evaluated for each version. The set includes repeated requests to check consistency. These counts describe this benchmark only.
+
+## How a question moves through the system
+
+```mermaid
+flowchart LR
+    A[Question] --> B[Plan metric]
+    B --> C[Find filing evidence]
+    C --> D{Evidence sufficient?}
+    D -->|Yes| E[Calculate in Python]
+    D -->|Retry| F[Correct search]
+    F --> C
+    D -->|No recovery left| G[Abstain]
+```
+
+LangGraph coordinates the planner, verifier and corrector using one local Qwen model. Retrieval combines text matching, financial tags and FinBERT embeddings. Python handles the [registered formulas](src/financial_filing_agent/config/formulas.py).
+
+Team project on agentic AI risk management. Original source revision `abd87de` on `codex/mandatory-agent-review`.
 
 ## Setup
 
-Extract the ZIP into a new directory. Open a terminal in the directory containing app.py. Use Python 3.11 or 3.12. Create a virtual environment:
+From the repository root, create a virtual environment with Python 3.11 or 3.12.
 
     python -m venv .venv
 
@@ -16,7 +47,7 @@ Activate it with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin
 
 Use a dedicated temporary directory as shown. Pytest clears that directory on subsequent runs.
 
-Installation requires internet access and includes PyTorch. The scripted demo needs no model downloads or SEC connection after installation. Expect SUCCESS, SUCCESS after recovery, and INSUFFICIENT_EVIDENCE. It tests routing, not model quality. Run commands from this directory so evaluation and fixtures are available.
+Installation requires internet access and includes PyTorch. The scripted demo needs no model downloads or SEC connection after installation. Expect SUCCESS, SUCCESS after recovery, and INSUFFICIENT_EVIDENCE. It tests routing only. Run commands from this directory so evaluation and fixtures are available.
 
 ## Live analysis
 
@@ -25,7 +56,7 @@ Install Ollama and start its service (use `ollama serve` separately if needed). 
     ollama pull qwen2.5:latest
     python -m streamlit run app.py
 
-In Analysis, use the included evaluation/fixtures/apple_2025_10k.html and ask: How did total net sales change from FY2024 to FY2025? Alternatively run `python -m evaluation.live_demo --scenario success`. FinBERT downloads from Hugging Face on first use. Disabling Qwen still requires FinBERT. The evaluated Qwen model was 7.6B, Q4_K_M; the latest tag can change. For ticker lookup, copy .env.example to .env and set FFA_SEC_USER_AGENT to a real project name and contact email. Outputs go under artifacts/.
+In Analysis, use the included evaluation/fixtures/apple_2025_10k.html and ask: How did total net sales change from FY2024 to FY2025? Alternatively run `python -m evaluation.live_demo --scenario success`. FinBERT downloads from Hugging Face on first use. Disabling Qwen still requires FinBERT. The evaluated Qwen model was 7.6B, Q4_K_M. The latest tag can change. For ticker lookup, copy .env.example to .env and set FFA_SEC_USER_AGENT to a real project name and contact email. Outputs go under artifacts/.
 
 ## Evaluation
 
@@ -33,7 +64,9 @@ Open Evaluation, inspect Rules and metrics, then Prepare and run. Prepare the re
 
 The included MAIN_VS_FINAL_CASES.csv summarizes 120 matched requests per version. Repeats test consistency. Model weights, full filing corpus, historical runs, separate comparison checkouts and caches are excluded. Historical report builders and comparison scripts require their original external inputs. This submission uses English Unicode test strings and a path-neutral notebook snapshot. Production logic is unchanged.
 
-## File guide
+<details>
+<summary>File guide</summary>
+
 
 pyproject.toml defines dependencies and the CLI. requirements-lock.txt records environment versions. config/research.json and comparison-settings.example.json describe research and comparison settings. evaluation/cases contains case definitions and references; evaluation/fixtures contains sample filings and notebook checks. Each __init__.py marks a package. The other Python files are listed below.
 
@@ -119,3 +152,5 @@ pyproject.toml defines dependencies and the CLI. requirements-lock.txt records e
 - `tests/test_sources.py` — Test sources behavior.
 - `tests/test_ui.py` — Test UI behavior.
 - `tests/test_verifier_contract.py` — Test verifier contract behavior.
+
+</details>
